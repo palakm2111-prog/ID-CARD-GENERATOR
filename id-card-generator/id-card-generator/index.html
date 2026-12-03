@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>College ID Card Generator</title>
+<style>
+:root{--bg:#eef1f7;--panel:#ffffff;--ink:#16213a;--mut:#5d6a85;--line:#c9d2e3;--acc:#1f4fd8;--accink:#fff;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1424;--panel:#172038;--ink:#e8edf9;--mut:#9aa8c7;--line:#2c3a5c;--acc:#6b93ff;--accink:#0b1226}}
+:root[data-theme="dark"]{--bg:#0e1424;--panel:#172038;--ink:#e8edf9;--mut:#9aa8c7;--line:#2c3a5c;--acc:#6b93ff;--accink:#0b1226}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.45}
+.wrap{max-width:1080px;margin:0 auto;padding:20px 16px 40px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}
+h1{font-size:1.4rem;margin:0}
+.layout{display:grid;gap:18px}
+@media(min-width:900px){.layout{grid-template-columns:380px 1fr;align-items:start}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.panel h2{font-size:1rem;margin:0 0 12px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label{display:block;font-size:.85rem;font-weight:600;color:var(--mut)}
+label.full{grid-column:1/-1}
+input,select{display:block;width:100%;margin-top:4px;padding:9px 10px;font:inherit;font-size:.95rem;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px}
+input[type=color]{padding:2px;height:38px}
+input[type=file]{padding:7px}
+button{font:inherit;font-weight:600;cursor:pointer;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:9px 14px}
+button.pri{background:var(--acc);color:var(--accink);border-color:var(--acc)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:12px}
+.seg button{border:0;border-radius:0;background:transparent}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.stage{display:flex;justify-content:center;padding:18px;background:repeating-conic-gradient(var(--line) 0 25%,transparent 0 50%) 0 0/20px 20px;border-radius:12px}
+canvas{width:100%;max-width:640px;height:auto;border-radius:20px;box-shadow:0 10px 30px rgba(0,0,0,.25);background:#fff}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.note{color:var(--mut);font-size:.85rem;margin:10px 0 0}
+@media print{body *{visibility:hidden}#printArea,#printArea *{visibility:visible}#printArea{position:absolute;inset:0}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><h1>College ID card generator</h1><button id="theme">Switch theme</button></header>
+<div class="layout">
+  <section class="panel" aria-label="Card details">
+    <h2>Card details</h2>
+    <div class="grid2">
+      <label class="full">College name<input id="college" value="Riverside Institute of Technology"></label>
+      <label class="full">Student name<input id="name" value="Aarav Sharma"></label>
+      <label>Roll number<input id="roll" value="CS2023045"></label>
+      <label>Course<input id="course" value="B.Tech CSE"></label>
+      <label>Year<select id="year"><option>1st Year</option><option>2nd Year</option><option selected>3rd Year</option><option>4th Year</option></select></label>
+      <label>Date of birth<input id="dob" type="date" value="2004-08-15"></label>
+      <label>Blood group<select id="blood"><option>A+</option><option>A−</option><option selected>B+</option><option>B−</option><option>O+</option><option>O−</option><option>AB+</option><option>AB−</option></select></label>
+      <label>Valid till<input id="valid" value="June 2027"></label>
+      <label>Phone<input id="phone" value="+91 98765 43210"></label>
+      <label>Card color<input id="color" type="color" value="#1f4fd8"></label>
+      <label class="full">Address<input id="addr" value="21 Garden Road, Lucknow, UP 226001"></label>
+      <label class="full">Photo<input id="photo" type="file" accept="image/*"></label>
+    </div>
+    <p class="note">Your photo stays in your browser. Nothing is uploaded.</p>
+  </section>
+  <section class="panel" aria-label="Preview">
+    <div class="seg" role="group" aria-label="Card side">
+      <button id="sf" aria-pressed="true">Front</button><button id="sb" aria-pressed="false">Back</button>
+    </div>
+    <div class="stage"><canvas id="cv" width="1012" height="638" role="img" aria-label="ID card preview"></canvas></div>
+    <div class="actions">
+      <button class="pri" id="dlf">Download front (PNG)</button>
+      <button id="dlb">Download back (PNG)</button>
+      <button id="prt">Print both sides</button>
+    </div>
+    <div id="printArea" style="display:none"></div>
+  </section>
+</div>
+</div>
+<script>
+(function(){
+var W=1012,H=638,cv=document.getElementById("cv"),ctx=cv.getContext("2d"),side="front",img=null;
+var $=function(id){return document.getElementById(id)};
+var F='system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
+function rr(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
+function fit(c,t,x,y,max,size,weight,color,align){
+  var s=size;c.font=weight+" "+s+"px "+F;
+  while(c.measureText(t).width>max&&s>12){s-=1;c.font=weight+" "+s+"px "+F}
+  c.fillStyle=color;c.textAlign=align||"left";c.fillText(t,x,y);
+}
+function shade(hex,amt){
+  var n=parseInt(hex.slice(1),16),r=(n>>16)+amt,g=((n>>8)&255)+amt,b=(n&255)+amt;
+  r=Math.max(0,Math.min(255,r));g=Math.max(0,Math.min(255,g));b=Math.max(0,Math.min(255,b));
+  return "rgb("+r+","+g+","+b+")";
+}
+function fmtDate(v){if(!v)return"";var d=new Date(v+"T00:00:00");return d.toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"})}
+function barcode(c,text,x,y,w,h){
+  var bits="";
+  for(var i=0;i<text.length;i++){var v=text.charCodeAt(i);bits+="1"+(v&1?"11":"1")+"0"+(v&2?"11":"1")+"0"+(v&4?"1":"11")+"0"+(v&8?"11":"1")+"0"}
+  bits="1010"+bits+"1010";
+  var bw=w/bits.length;c.fillStyle="#111";
+  for(var j=0;j<bits.length;j++){if(bits[j]==="1")c.fillRect(x+j*bw,y,Math.max(bw,1),h)}
+}
+function draw(c,s){
+  var col=$("color").value,dark=shade(col,-50);
+  c.clearRect(0,0,W,H);
+  c.save();rr(c,0,0,W,H,36);c.clip();
+  c.fillStyle="#ffffff";c.fillRect(0,0,W,H);
+  if(s==="front"){
+    var g=c.createLinearGradient(0,0,W,0);g.addColorStop(0,col);g.addColorStop(1,dark);
+    c.fillStyle=g;c.fillRect(0,0,W,140);
+    // logo
+    c.fillStyle="#fff";c.beginPath();c.arc(90,70,44,0,Math.PI*2);c.fill();
+    var init=($("college").value.trim()[0]||"C").toUpperCase();
+    c.fillStyle=col;c.font="700 48px "+F;c.textAlign="center";c.textBaseline="middle";c.fillText(init,90,73);c.textBaseline="alphabetic";
+    fit(c,($("college").value||"College Name").toUpperCase(),160,72,W-200,38,"700","#fff","left");
+    c.font="500 22px "+F;c.fillStyle="rgba(255,255,255,.85)";c.textAlign="left";c.fillText("STUDENT IDENTITY CARD",160,108);
+    // photo
+    var px=48,py=176,pw=270,ph=340;
+    c.save();rr(c,px,py,pw,ph,22);c.clip();
+    c.fillStyle="#e4e9f3";c.fillRect(px,py,pw,ph);
+    if(img){var r=Math.max(pw/img.width,ph/img.height),iw=img.width*r,ih=img.height*r;c.drawImage(img,px+(pw-iw)/2,py+(ph-ih)/2,iw,ih)}
+    else{c.fillStyle="#b3bdd3";c.beginPath();c.arc(px+pw/2,py+120,52,0,Math.PI*2);c.fill();c.beginPath();c.ellipse(px+pw/2,py+300,95,100,0,Math.PI,0);c.fill()}
+    c.restore();
+    c.strokeStyle=col;c.lineWidth=6;rr(c,px,py,pw,ph,22);c.stroke();
+    // info
+    var x=360,mw=W-x-48;
+    fit(c,$("name").value||"Student Name",x,222,mw,52,"700","#16213a","left");
+    c.fillStyle=col;c.fillRect(x,240,90,6);
+    var rows=[["Roll No",$("roll").value],["Course",$("course").value],["Year",$("year").value],["DOB",fmtDate($("dob").value)],["Blood group",$("blood").value]];
+    rows.forEach(function(r,i){
+      var yy=292+i*46;
+      c.font="600 22px "+F;c.fillStyle="#6a7690";c.textAlign="left";c.fillText(r[0],x,yy);
+      fit(c,r[1]||"-",x+190,yy,mw-190,26,"600","#16213a","left");
+    });
+    barcode(c,$("roll").value||"0000",x,532,360,46);
+    c.font="500 18px "+F;c.fillStyle="#6a7690";c.textAlign="left";c.fillText("Valid till: "+($("valid").value||"-"),x+385,562);
+    c.fillStyle=col;c.fillRect(0,H-22,W,22);
+  }else{
+    c.fillStyle=col;c.fillRect(0,0,W,90);
+    fit(c,($("college").value||"College Name").toUpperCase(),W/2,58,W-80,34,"700","#fff","center");
+    var x2=56;
+    c.textAlign="left";c.font="700 24px "+F;c.fillStyle="#16213a";c.fillText("If found, please return to:",x2,150);
+    c.font="500 24px "+F;c.fillStyle="#2a3550";
+    wrap(c,$("college").value||"",x2,190,W-112,32);
+    c.font="700 22px "+F;c.fillStyle=col;c.fillText("Student address",x2,262);
+    c.font="500 24px "+F;c.fillStyle="#2a3550";
+    var n=wrap(c,$("addr").value||"-",x2,300,W-112,32);
+    c.font="700 22px "+F;c.fillStyle=col;c.fillText("Phone",x2,300+n*32+22);
+    c.font="500 24px "+F;c.fillStyle="#2a3550";c.fillText($("phone").value||"-",x2,300+n*32+54);
+    c.strokeStyle="#16213a";c.lineWidth=2;c.beginPath();c.moveTo(W-340,490);c.lineTo(W-56,490);c.stroke();
+    c.font="500 18px "+F;c.fillStyle="#6a7690";c.textAlign="center";c.fillText("Authorized signature",W-198,516);
+    c.textAlign="left";c.font="500 17px "+F;
+    wrap(c,"This card is the property of the institution and must be carried at all times on campus. It is not transferable.",x2,540,W-460,24);
+    c.fillStyle=col;c.fillRect(0,H-22,W,22);
+  }
+  c.restore();
+}
+function wrap(c,text,x,y,max,lh){
+  var words=text.split(" "),line="",n=0;
+  words.forEach(function(w){
+    var t=line?line+" "+w:w;
+    if(c.measureText(t).width>max&&line){c.fillText(line,x,y+n*lh);n++;line=w}else line=t;
+  });
+  c.fillText(line,x,y+n*lh);return n+1;
+}
+function render(){draw(ctx,side)}
+function setSide(s){side=s;$("sf").setAttribute("aria-pressed",String(s==="front"));$("sb").setAttribute("aria-pressed",String(s==="back"));render()}
+function offscreen(s){var o=document.createElement("canvas");o.width=W;o.height=H;draw(o.getContext("2d"),s);return o}
+function save(s){
+  var o=offscreen(s),a=document.createElement("a");
+  a.download=(($("name").value||"student").trim().replace(/\s+/g,"-").toLowerCase())+"-id-"+s+".png";
+  a.href=o.toDataURL("image/png");document.body.appendChild(a);a.click();a.remove();
+}
+["college","name","roll","course","year","dob","blood","valid","phone","color","addr"].forEach(function(id){$(id).addEventListener("input",render)});
+$("photo").addEventListener("change",function(e){
+  var f=e.target.files[0];if(!f)return;
+  var fr=new FileReader();fr.onload=function(){var im=new Image();im.onload=function(){img=im;render()};im.src=fr.result};fr.readAsDataURL(f);
+});
+$("sf").onclick=function(){setSide("front")};$("sb").onclick=function(){setSide("back")};
+$("dlf").onclick=function(){save("front")};$("dlb").onclick=function(){save("back")};
+$("prt").onclick=function(){
+  var pa=$("printArea");pa.innerHTML="";pa.style.display="block";
+  ["front","back"].forEach(function(s){var im=new Image();im.src=offscreen(s).toDataURL("image/png");im.style.cssText="width:85.6mm;height:auto;display:block;margin:8mm";pa.appendChild(im)});
+  setTimeout(function(){window.print();pa.style.display="none"},150);
+};
+$("theme").onclick=function(){
+  var r=document.documentElement,d=r.getAttribute("data-theme")==="dark"||(!r.getAttribute("data-theme")&&matchMedia("(prefers-color-scheme: dark)").matches);
+  r.setAttribute("data-theme",d?"light":"dark");
+};
+render();
+})();
+</script>
+</body>
+</html>
